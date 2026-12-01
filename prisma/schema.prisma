@@ -1,0 +1,9 @@
+// Phase 2: full schema. Placeholder datasource only.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

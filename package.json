@@ -1,0 +1,20 @@
+{
+    "name":  "habit-rpg",
+    "private":  true,
+    "version":  "0.1.0",
+    "packageManager":  "pnpm@10.34.9",
+    "scripts":  {
+                    "dev:api":  "pnpm --filter @habit-rpg/api dev",
+                    "dev:web":  "pnpm --filter @habit-rpg/web dev",
+                    "dev:mobile":  "pnpm --filter @habit-rpg/mobile start",
+                    "build":  "pnpm -r build",
+                    "typecheck":  "pnpm -r typecheck",
+                    "test":  "pnpm -r test"
+                },
+    "pnpm":  {
+                 "overrides":  {
+                                   "react":  "19.3.0",
+                                   "react-dom":  "19.3.0"
+                               }
+             }
+}

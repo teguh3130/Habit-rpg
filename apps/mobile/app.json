@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Habit RPG",
+    "slug": "habit-rpg",
+    "scheme": "habitrpg",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#111318",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar"
+    ],
+    "android": {
+      "package": "app.habitrpg.mobile"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "@fontsource/cinzel/600.css";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --color-ink: #111318;
+  --color-ink-2: #191d26;
+  --color-surface: #222735;
+  --color-gold: #d6ae62;
+  --color-emerald: #4daa83;
+  --color-arcane: #9176c8;
+  --color-parchment: #f2eee5;
+  --color-mist: #a7a9b2;
+  --font-display: "Cinzel", serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+}
+body { background: var(--color-ink); color: var(--color-parchment); font-family: var(--font-sans); }
