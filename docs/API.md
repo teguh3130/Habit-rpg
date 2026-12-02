@@ -133,13 +133,32 @@ Completes the caller's quest for the current period and atomically records `Ques
   { "success": true, "data": {
     "quest": { "...": "QuestDto (completionCount incremented)" },
     "completion": { "id": "uuid", "questId": "uuid", "periodKey": "2026-12-02", "localDate": "2026-12-02", "completedAt": "2026-12-02T04:30:00.000Z", "xpAwarded": 30 },
-    "xp": { "awarded": 30, "totalXp": 130, "level": 2, "previousLevel": 1, "leveledUp": true, "currentLevelXp": 30, "nextLevelXp": 200, "progressToNextLevel": 0.15 }
+    "xp": { "awarded": 30, "totalXp": 130, "level": 2, "previousLevel": 1, "leveledUp": true, "currentLevelXp": 30, "nextLevelXp": 200, "progressToNextLevel": 0.15 },
+    "streak": {
+      "currentStreak": 1, "bestStreak": 1, "dailyStreakTarget": 3, "lastQualifiedDate": "2026-12-02",
+      "today": { "localDate": "2026-12-02", "completedDailyQuests": 3, "requiredDailyQuests": 3, "isQualified": true }
+    }
   } }
   ```
-- **Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND` (missing or owned by another user), `404 CHARACTER_NOT_FOUND`, `409 QUEST_ARCHIVED`, `409 QUEST_INACTIVE`, `409 QUEST_NOT_SCHEDULED_TODAY`, `409 QUEST_ALREADY_COMPLETED` (enforced by DB unique constraint `(quest_id, period_key)`).
+  Note: `streak` is included **only** when the completed quest has `questType: "DAILY"` (`WEEKLY` and `MAIN` omit `streak` and do not affect streaks).
+
+---
+
+### `GET /streaks/me`  (Bearer required)
+Returns the caller's streak summary evaluated against `Profile.timezone` without creating a `StreakDay` row.
+- **Lazy evaluation:** if `lastQualifiedDate` is older than yesterday, `currentStreak` is returned as `0` without mutating `bestStreak` or historical `StreakDay` rows.
+- **Timezone PRESERVE:** if changing timezone causes `today.localDate < lastQualifiedDate`, the stored streak and `lastQualifiedDate` are preserved.
+- **Target SNAPSHOT:** `today.requiredDailyQuests` uses the `StreakDay` snapshot if already created today, otherwise `Profile.dailyStreakTarget`.
+- **200 OK:** `{ currentStreak, bestStreak, dailyStreakTarget, lastQualifiedDate, today: { localDate, completedDailyQuests, requiredDailyQuests, isQualified } }`.
+
+### `GET /streaks/history`  (Bearer required)
+Returns `StreakDay` records for the caller ordered ascending by `localDate`.
+- Query params: `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`). Defaults to the last 30 local days ending today; maximum span is 366 days (`from <= to`).
+- **200 OK:** `{ from, to, items: [{ localDate, completedDailyQuests, requiredDailyQuests, isQualified }] }`.
+- **400 `VALIDATION_ERROR`** on invalid dates, `from > to`, or range > 366 days.
 
 ## Other error codes
 `INVALID_JSON` 400, `PAYLOAD_TOO_LARGE` 413 (body limit 100 kB), `NOT_FOUND` 404, `INTERNAL_ERROR` 500.
 
 ## Not implemented yet
-Streaks, achievements, cosmetics unlocks, statistics, email verification, and password reset.
+Achievements, cosmetics unlocks, statistics, email verification, and password reset.

@@ -77,6 +77,30 @@ export function getWeekStartDateStr(cal: LocalCalendarDate, weekStartsOn = 1): s
   return startUtc.toISOString().slice(0, 10);
 }
 
+/** Shifts a YYYY-MM-DD calendar date by `deltaDays` using pure UTC calendar math (immune to DST). */
+export function shiftLocalDateStr(localDateStr: string, deltaDays: number): string {
+  const [y, m, d] = localDateStr.split("-").map(Number);
+  const shifted = new Date(Date.UTC(y!, m! - 1, d! + deltaDays));
+  return shifted.toISOString().slice(0, 10);
+}
+
+/** Converts a YYYY-MM-DD calendar date string to a midnight-UTC Date for `@db.Date` columns. */
+export function localDateFromStr(localDateStr: string): Date {
+  return new Date(`${localDateStr}T00:00:00.000Z`);
+}
+
+/** Formats a Prisma `@db.Date` value as YYYY-MM-DD. */
+export function toLocalDateStr(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Exact number of calendar days from `fromStr` to `toStr` (0 when equal). */
+export function daysBetweenLocalDates(fromStr: string, toStr: string): number {
+  const fromMs = Date.parse(`${fromStr}T00:00:00Z`);
+  const toMs = Date.parse(`${toStr}T00:00:00Z`);
+  return Math.round((toMs - fromMs) / 86_400_000);
+}
+
 /**
  * Computes the completion `periodKey` and checks schedule eligibility for a quest
  * against the user's IANA timezone.

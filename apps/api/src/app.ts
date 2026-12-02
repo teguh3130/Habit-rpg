@@ -11,6 +11,7 @@ import { usersRouter } from "./modules/users/users.routes.js";
 import { charactersRouter } from "./modules/characters/characters.routes.js";
 import { questTemplatesRouter } from "./modules/quest-templates/quest-templates.routes.js";
 import { questsRouter } from "./modules/quests/quests.routes.js";
+import { streaksRouter } from "./modules/streaks/streaks.routes.js";
 
 export interface AppOptions { rateLimits?: RateLimitConfig }
 
@@ -38,6 +39,7 @@ export function createApp(options: AppOptions = {}) {
   api.use("/characters", charactersRouter);
   api.use("/quest-templates", questTemplatesRouter);
   api.use("/quests", questsRouter);
+  api.use("/streaks", streaksRouter);
   app.use("/api/v1", api);
 
   app.use(notFoundHandler);

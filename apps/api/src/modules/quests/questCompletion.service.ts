@@ -4,6 +4,7 @@ import { prisma } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { resolveQuestPeriod } from "../../lib/questPeriod.js";
 import { awardXpTx } from "../experience/experience.service.js";
+import { recordDailyQuestCompletionTx } from "../streaks/streak.service.js";
 import { questWithCountInclude, toQuestDto } from "./quest.dto.js";
 
 /**
@@ -31,7 +32,7 @@ export async function completeQuest(
     }
 
     const [profile, character] = await Promise.all([
-      tx.profile.findUnique({ where: { userId }, select: { timezone: true } }),
+      tx.profile.findUnique({ where: { userId }, select: { timezone: true, dailyStreakTarget: true } }),
       tx.character.findUnique({ where: { userId }, select: { id: true } }),
     ]);
     if (!profile) {
@@ -77,6 +78,16 @@ export async function completeQuest(
       description: `Completed quest: ${quest.title}`,
     });
 
+    const streak =
+      quest.questType === "DAILY"
+        ? await recordDailyQuestCompletionTx(tx, {
+            userId,
+            localDate,
+            localDateStr,
+            dailyStreakTarget: profile.dailyStreakTarget,
+          })
+        : undefined;
+
     const questDto = toQuestDto({
       ...quest,
       _count: { completions: quest._count.completions + 1 },
@@ -93,6 +104,7 @@ export async function completeQuest(
         xpAwarded: completion.xpAwarded,
       },
       xp,
+      ...(streak ? { streak } : {}),
     };
   });
 }
