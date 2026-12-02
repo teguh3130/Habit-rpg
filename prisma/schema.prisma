@@ -1,4 +1,8 @@
-// Phase 2: full schema. Placeholder datasource only.
+// Habit RPG database schema (PostgreSQL 15+).
+// Level is NEVER stored: it is derived from Character.totalXp
+// (XP from level L to L+1 = 100 * L). See packages/shared.
+// CHECK constraints (positive XP, etc.) live in the migration SQL.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,4 +10,327 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ───────────── Enums ─────────────
+
+enum QuestCategory {
+  LEARNING
+  HEALTH_FITNESS
+  CREATIVITY
+  READING
+  PRODUCTIVITY
+  PERSONAL_DEVELOPMENT
+}
+
+enum QuestType {
+  DAILY
+  WEEKLY
+  MAIN
+}
+
+enum ThemePreference {
+  DARK_FANTASY
+  LIGHT_FANTASY
+  SYSTEM
+}
+
+enum XpSourceType {
+  QUEST_COMPLETION
+  ACHIEVEMENT
+  SYSTEM
+}
+
+enum AchievementConditionType {
+  TOTAL_QUESTS_COMPLETED
+  LEVEL_REACHED
+  STREAK_DAYS
+  CATEGORY_QUESTS_COMPLETED
+}
+
+enum CosmeticType {
+  AVATAR
+  PROFILE_FRAME
+  TITLE
+  BADGE
+  DECORATION
+}
+
+enum NotificationType {
+  ACHIEVEMENT_UNLOCKED
+  LEVEL_UP
+  COSMETIC_UNLOCKED
+  STREAK
+  REMINDER
+  SYSTEM
+}
+
+// ───────────── User & Profile ─────────────
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile         Profile?
+  character       Character?
+  streak          UserStreak?
+  quests          Quest[]
+  completions     QuestCompletion[]
+  xpTransactions  XpTransaction[]
+  streakDays      StreakDay[]
+  achievements    UserAchievement[]
+  cosmeticUnlocks CosmeticUnlock[]
+  refreshTokens   RefreshToken[]
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+model Profile {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String          @unique @map("user_id") @db.Uuid
+  displayName       String          @map("display_name")
+  timezone          String          @default("UTC") // IANA, e.g. Asia/Jakarta
+  dailyStreakTarget Int             @default(3) @map("daily_streak_target")
+  theme             ThemePreference @default(SYSTEM)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+// ───────────── Character & XP ─────────────
+
+model Character {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @unique @map("user_id") @db.Uuid
+  characterName String   @map("character_name")
+  avatarId      String?  @map("avatar_id") // CosmeticItem.code of the equipped avatar
+  totalXp       Int      @default(0) @map("total_xp")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xpTransactions XpTransaction[]
+
+  @@map("characters")
+}
+
+model XpTransaction {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  characterId String       @map("character_id") @db.Uuid
+  sourceType  XpSourceType @map("source_type")
+  sourceId    String       @map("source_id") // e.g. QuestCompletion.id
+  amount      Int
+  description String
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  // Idempotency: at most one XP grant per source event.
+  @@unique([sourceType, sourceId])
+  @@index([userId, createdAt])
+  @@index([characterId])
+  @@map("xp_transactions")
+}
+
+// ───────────── Quests ─────────────
+
+model QuestTemplate {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String        @unique // stable key for idempotent seeding
+  title       String
+  description String
+  category    QuestCategory
+  defaultXp   Int           @map("default_xp")
+  questType   QuestType     @map("quest_type")
+  isActive    Boolean       @default(true) @map("is_active")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quests Quest[]
+
+  @@index([category, questType])
+  @@map("quest_templates")
+}
+
+model Quest {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  templateId  String?       @map("template_id") @db.Uuid
+  title       String
+  description String        @default("")
+  category    QuestCategory
+  xpReward    Int           @map("xp_reward")
+  questType   QuestType     @map("quest_type")
+  schedule    Json?         @db.JsonB // e.g. {"weekStartsOn":1}; flexible per quest type
+  isActive    Boolean       @default(true) @map("is_active")
+  archivedAt  DateTime?     @map("archived_at") @db.Timestamptz(6) // soft delete keeps history
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template    QuestTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  completions QuestCompletion[]
+
+  // A user adopts each built-in template at most once (NULL templateId = custom quest).
+  @@unique([userId, templateId])
+  @@index([userId, questType, isActive])
+  @@index([userId, category])
+  @@map("quests")
+}
+
+model QuestCompletion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  questId     String   @map("quest_id") @db.Uuid
+  periodKey   String   @map("period_key") // DAILY 2026-12-01 | WEEKLY 2026-W49 | MAIN ONCE
+  completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz(6)
+  localDate   DateTime @map("local_date") @db.Date // user's local calendar date (IANA tz)
+  xpAwarded   Int      @map("xp_awarded")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // NoAction: a quest with history cannot be hard-deleted on its own; archive it instead.
+  quest Quest @relation(fields: [questId], references: [id], onDelete: NoAction)
+
+  // No double rewards for the same quest in the same period.
+  @@unique([questId, periodKey])
+  @@index([userId, completedAt])
+  @@index([userId, localDate])
+  @@index([questId])
+  @@map("quest_completions")
+}
+
+// ───────────── Streaks ─────────────
+
+model UserStreak {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @unique @map("user_id") @db.Uuid
+  currentStreak     Int       @default(0) @map("current_streak")
+  bestStreak        Int       @default(0) @map("best_streak")
+  lastQualifiedDate DateTime? @map("last_qualified_date") @db.Date
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_streaks")
+}
+
+model StreakDay {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  localDate            DateTime @map("local_date") @db.Date
+  completedDailyQuests Int      @default(0) @map("completed_daily_quests")
+  requiredDailyQuests  Int      @map("required_daily_quests") // snapshot of the target that day
+  isQualified          Boolean  @default(false) @map("is_qualified")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localDate])
+  @@map("streak_days")
+}
+
+// ───────────── Achievements ─────────────
+
+model Achievement {
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String                   @unique
+  name              String
+  description       String
+  icon              String
+  conditionType     AchievementConditionType @map("condition_type")
+  conditionValue    Int                      @map("condition_value")
+  conditionCategory QuestCategory?           @map("condition_category") // for CATEGORY_QUESTS_COMPLETED
+  isActive          Boolean                  @default(true) @map("is_active")
+
+  unlocks UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  achievementId String   @map("achievement_id") @db.Uuid
+  unlockedAt    DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([achievementId])
+  @@map("user_achievements")
+}
+
+// ───────────── Cosmetics (visual only, no gameplay effect) ─────────────
+
+model CosmeticItem {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String       @unique
+  name          String
+  description   String
+  itemType      CosmeticType @map("item_type")
+  assetPath     String       @map("asset_path")
+  requiredLevel Int          @default(1) @map("required_level")
+  isActive      Boolean      @default(true) @map("is_active")
+
+  unlocks CosmeticUnlock[]
+
+  @@index([requiredLevel])
+  @@map("cosmetic_items")
+}
+
+model CosmeticUnlock {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  cosmeticItemId String   @map("cosmetic_item_id") @db.Uuid
+  unlockedAt     DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cosmeticItem CosmeticItem @relation(fields: [cosmeticItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cosmeticItemId])
+  @@index([cosmeticItemId])
+  @@map("cosmetic_unlocks")
+}
+
+// ───────────── Auth & Notifications ─────────────
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") // hash of the token; never the token itself
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  title     String
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
 }

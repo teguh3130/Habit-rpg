@@ -16,4 +16,10 @@ Node 22+ (tested on 26), pnpm 10, PostgreSQL 15+ (needed from Phase 2).
 Copy `.env.example` to `.env` (never commit it). On Windows PowerShell with scripts disabled, use `pnpm.cmd` / `npm.cmd`.
 
 ## Status
-Phase 1 (foundation) complete. See docs/.
+Phases 1-2 complete (foundation, database schema + seed). See docs/.
+
+## Database setup
+1. Install PostgreSQL 15+, create role `habit` and database `habit_rpg` (see docs/DATABASE.md).
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
+3. `pnpm db:deploy` (apply migrations), `pnpm db:generate`, `pnpm db:seed`.
+

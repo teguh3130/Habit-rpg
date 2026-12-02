@@ -1,1 +1,2 @@
-{ "extends": "../../packages/config/tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["src"] }
+{ "extends": "../../packages/config/tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["src", "../../prisma/seed.ts", "../../prisma.config.ts"] }
+
