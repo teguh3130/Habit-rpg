@@ -112,6 +112,10 @@ model Character {
   userId        String   @unique @map("user_id") @db.Uuid
   characterName String   @map("character_name")
   avatarId      String?  @map("avatar_id") // CosmeticItem.code of the equipped avatar
+  frameId       String?  @map("frame_id") // CosmeticItem.code of the equipped profile frame
+  titleId       String?  @map("title_id") // CosmeticItem.code of the equipped title
+  badgeId       String?  @map("badge_id") // CosmeticItem.code of the equipped badge
+  decorationId  String?  @map("decoration_id") // CosmeticItem.code of the equipped decoration
   totalXp       Int      @default(0) @map("total_xp")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)

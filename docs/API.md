@@ -137,10 +137,12 @@ Completes the caller's quest for the current period and atomically records `Ques
     "streak": {
       "currentStreak": 1, "bestStreak": 1, "dailyStreakTarget": 3, "lastQualifiedDate": "2026-12-02",
       "today": { "localDate": "2026-12-02", "completedDailyQuests": 3, "requiredDailyQuests": 3, "isQualified": true }
-    }
+    },
+    "unlockedAchievements": [],
+    "unlockedCosmetics": []
   } }
   ```
-  Note: `streak` is included **only** when the completed quest has `questType: "DAILY"` (`WEEKLY` and `MAIN` omit `streak` and do not affect streaks).
+  Note: `streak` is included **only** when the completed quest has `questType: "DAILY"` (`WEEKLY` and `MAIN` omit `streak` and do not affect streaks). `unlockedAchievements` and `unlockedCosmetics` list only items newly unlocked during this completion (and generate corresponding `notifications` rows atomically).
 
 ---
 
@@ -160,5 +162,31 @@ Returns `StreakDay` records for the caller ordered ascending by `localDate`.
 ## Other error codes
 `INVALID_JSON` 400, `PAYLOAD_TOO_LARGE` 413 (body limit 100 kB), `NOT_FOUND` 404, `INTERNAL_ERROR` 500.
 
+---
+
+### `GET /achievements`  (Bearer required)
+Returns all active achievements with caller's unlock status and server-computed progress:
+- **200 OK:** `{ items: [{ id, code, name, description, icon, conditionType, conditionValue, conditionCategory, unlocked, unlockedAt, progress: { current, target } }] }`.
+
+### `GET /achievements/me`  (Bearer required)
+Returns only the caller's unlocked achievements (`{ items }`).
+
+---
+
+### `GET /cosmetics`  (Bearer required)
+Returns the active cosmetic catalog with caller's `unlocked`, `unlockedAt`, and `equipped` flags.
+- Optional query param: `itemType` (`AVATAR | PROFILE_FRAME | TITLE | BADGE | DECORATION`).
+- **200 OK:** `{ items: [{ id, code, name, description, itemType, assetPath, requiredLevel, unlocked, unlockedAt, equipped }] }`.
+
+### `GET /cosmetics/me`  (Bearer required)
+Returns caller's equipped slots and unlocked cosmetics (`{ equipped: { avatarId, frameId, titleId, badgeId, decorationId }, items }`).
+- Level 1 starter cosmetics (`avatar_wanderer`, `title_novice`) are unlocked automatically on registration.
+
+### `PATCH /cosmetics/equip`  (Bearer required)
+Equips or unequips (`code: null`) a cosmetic on a character slot. Visual only.
+- Body: `{ "slot": "avatar | frame | title | badge | decoration", "code": "string | null" }`
+- **200 OK:** `{ equipped: { avatarId, frameId, titleId, badgeId, decorationId } }`.
+- **Errors:** `400 VALIDATION_ERROR` / `BAD_REQUEST` (unknown/inactive cosmetic or slot/itemType mismatch), `403 COSMETIC_LOCKED` (not unlocked or level too low).
+
 ## Not implemented yet
-Achievements, cosmetics unlocks, statistics, email verification, and password reset.
+Statistics, email verification, and password reset.

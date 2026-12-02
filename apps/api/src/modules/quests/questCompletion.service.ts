@@ -3,6 +3,8 @@ import type { CompleteQuestResultDto } from "@habit-rpg/shared";
 import { prisma } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { resolveQuestPeriod } from "../../lib/questPeriod.js";
+import { evaluateAchievementsTx } from "../achievements/achievement.service.js";
+import { unlockCosmeticsForLevelTx } from "../cosmetics/cosmetic.service.js";
 import { awardXpTx } from "../experience/experience.service.js";
 import { recordDailyQuestCompletionTx } from "../streaks/streak.service.js";
 import { questWithCountInclude, toQuestDto } from "./quest.dto.js";
@@ -88,6 +90,20 @@ export async function completeQuest(
           })
         : undefined;
 
+    const streakDays = streak ? Math.max(streak.bestStreak, streak.currentStreak) : undefined;
+    const unlockedAchievements = await evaluateAchievementsTx(tx, {
+      userId,
+      level: xp.level,
+      streakDays,
+      now,
+    });
+    const unlockedCosmetics = await unlockCosmeticsForLevelTx(tx, {
+      userId,
+      level: xp.level,
+      createNotifications: true,
+      now,
+    });
+
     const questDto = toQuestDto({
       ...quest,
       _count: { completions: quest._count.completions + 1 },
@@ -105,6 +121,8 @@ export async function completeQuest(
       },
       xp,
       ...(streak ? { streak } : {}),
+      unlockedAchievements,
+      unlockedCosmetics,
     };
   });
 }

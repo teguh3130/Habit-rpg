@@ -5,6 +5,7 @@ import { prisma } from "../../lib/db.js";
 import { conflict, unauthorized } from "../../lib/errors.js";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "../../lib/password.js";
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from "../../lib/tokens.js";
+import { unlockCosmeticsForLevelTx } from "../cosmetics/cosmetic.service.js";
 import { toUserDto, userDtoInclude } from "../users/user.dto.js";
 
 const refreshExpiry = (now = new Date()) => new Date(now.getTime() + env.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
@@ -12,23 +13,31 @@ const refreshExpiry = (now = new Date()) => new Date(now.getTime() + env.REFRESH
 export async function registerUser(input: RegisterInput) {
   const passwordHash = await hashPassword(input.password);
   try {
-    // One nested write = one database transaction: either all four rows exist or none.
-    const user = await prisma.user.create({
-      data: {
-        email: input.email,
-        passwordHash,
-        profile: {
-          create: {
-            displayName: input.displayName,
-            timezone: input.timezone ?? "UTC",
-            dailyStreakTarget: 3,
-            theme: "DARK_FANTASY",
+    // One transaction: User, Profile, Character, UserStreak, and starter (level 1) cosmetics.
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: input.email,
+          passwordHash,
+          profile: {
+            create: {
+              displayName: input.displayName,
+              timezone: input.timezone ?? "UTC",
+              dailyStreakTarget: 3,
+              theme: "DARK_FANTASY",
+            },
           },
+          character: { create: { characterName: input.characterName, totalXp: 0 } },
+          streak: { create: {} },
         },
-        character: { create: { characterName: input.characterName, totalXp: 0 } },
-        streak: { create: {} },
-      },
-      include: userDtoInclude,
+        include: userDtoInclude,
+      });
+      await unlockCosmeticsForLevelTx(tx, {
+        userId: created.id,
+        level: 1,
+        createNotifications: false,
+      });
+      return created;
     });
     return toUserDto(user);
   } catch (e) {

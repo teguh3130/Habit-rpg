@@ -2,6 +2,8 @@ import { z, ZodError } from "zod";
 import { QUEST_CATEGORIES, QUEST_TYPES, type QuestCategory, type QuestType } from "./constants";
 import { nameSchema, themeSchema, timezoneSchema } from "./auth";
 import type { StreakSummaryDto } from "./streaks";
+import type { UnlockedAchievementDto } from "./achievements";
+import type { UnlockedCosmeticDto } from "./cosmetics";
 
 // ───── limits (documented in docs/API.md) ─────
 export const QUEST_TITLE_MAX = 80;
@@ -191,4 +193,6 @@ export interface CompleteQuestResultDto {
   xp: XpAwardResultDto;
   /** Included only when the completed quest is DAILY. */
   streak?: StreakSummaryDto;
+  unlockedAchievements?: UnlockedAchievementDto[];
+  unlockedCosmetics?: UnlockedCosmeticDto[];
 }

@@ -70,6 +70,10 @@ export interface CharacterDto {
   id: string;
   characterName: string;
   avatarId: string | null;
+  frameId: string | null;
+  titleId: string | null;
+  badgeId: string | null;
+  decorationId: string | null;
   totalXp: number;
   level: number;
   /** XP earned inside the current level. */
