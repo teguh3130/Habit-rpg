@@ -181,8 +181,9 @@ model Quest {
   template    QuestTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
   completions QuestCompletion[]
 
-  // A user adopts each built-in template at most once (NULL templateId = custom quest).
-  @@unique([userId, templateId])
+  // At most one ACTIVE quest per user per template: partial unique index in SQL (see migration
+  // quest_template_partial_unique). Archived ones free the template; custom quests (NULL) are unlimited.
+  @@index([userId, templateId])
   @@index([userId, questType, isActive])
   @@index([userId, category])
   @@map("quests")

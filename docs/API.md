@@ -1,4 +1,4 @@
-# API Reference (Phase 3: auth and account)
+# API Reference (Phases 3-4)
 
 Base URL: `http://localhost:4000/api/v1`. JSON in, JSON out.
 
@@ -19,8 +19,8 @@ Authenticated routes use `Authorization: Bearer <accessToken>` (15 min by defaul
 
 ### `POST /auth/register`  (rate limit: 10/hour/IP)
 Body: `{ "email", "password", "displayName", "characterName", "timezone"? }`
-- email: valid, trimmed and lowercased. password: 10-128 chars, at least one letter and one digit. displayName / characterName: 2-40 chars. timezone: optional IANA name (default `UTC`).
-- Server-set defaults: `dailyStreakTarget` 3, `theme` `DARK_FANTASY`, `totalXp` 0 (level 1), streak 0. Client attempts to set id, XP or verification status are ignored.
+- `email`: valid, trimmed and lowercased. `password`: 10-128 chars, at least one letter and one digit. `displayName` / `characterName`: 2-40 chars. `timezone`: optional IANA name (default `UTC`).
+- Server-set defaults: `dailyStreakTarget` 3, `theme` `dark-fantasy`, `totalXp` 0 (level 1), streak 0. Client attempts to set id, XP or verification status are ignored.
 - 201 `{ "user": <User> }` (no session; call login next). 400 `VALIDATION_ERROR`. 409 `EMAIL_UNAVAILABLE`. 429 `RATE_LIMITED`.
 
 ### `POST /auth/login`  (rate limit: 10/15 min/IP)
@@ -31,7 +31,7 @@ Body: `{ "email", "password" }`
 ### `POST /auth/refresh`  (rate limit: 60/15 min/IP)
 Web: cookie, empty body. Mobile: `{ "refreshToken": "..." }`.
 - 200 same shape as login; the refresh token is rotated (the old one is single-use).
-- 401 `INVALID_REFRESH_TOKEN` (unknown, revoked, expired, missing) or `REFRESH_TOKEN_REUSED` (an already-rotated token was presented: the whole session is revoked). 403 / 429 as above.
+- 401 `INVALID_REFRESH_TOKEN` or `REFRESH_TOKEN_REUSED` (revokes whole session family). 403 / 429.
 
 ### `POST /auth/logout`
 Web: cookie. Mobile: `{ "refreshToken" }`. Revokes that session and clears the cookie. Always 200 `{ "loggedOut": true }` (idempotent).
@@ -39,32 +39,90 @@ Web: cookie. Mobile: `{ "refreshToken" }`. Revokes that session and clears the c
 ### `POST /auth/logout-all`  (Bearer required)
 Revokes every refresh token of the caller. 200 `{ "revokedSessions": n }`. 401 without a valid access token.
 
+---
+
 ### `GET /users/me`  (Bearer required)
 200 `<User>`; 401 `UNAUTHENTICATED` / `INVALID_ACCESS_TOKEN`.
 
 ```json
 { "success": true, "data": {
-  "id": "uuid", "email": "aria@example.com", "emailVerifiedAt": null, "createdAt": "2026-12-02T03:00:00.000Z",
-  "profile": { "displayName": "Aria", "timezone": "UTC", "dailyStreakTarget": 3, "theme": "DARK_FANTASY" },
-  "character": { "characterName": "Aria the Bold", "avatarId": null, "totalXp": 0, "level": 1, "xpIntoLevel": 0, "xpForNextLevel": 100 }
+  "id": "uuid", "email": "aria@example.com", "emailVerifiedAt": null,
+  "displayName": "Aria", "timezone": "UTC", "dailyStreakTarget": 3, "theme": "dark-fantasy",
+  "character": {
+    "id": "uuid", "characterName": "Aria the Bold", "avatarId": null,
+    "totalXp": 0, "level": 1, "currentLevelXp": 0, "nextLevelXp": 100, "progressToNextLevel": 0
+  },
+  "createdAt": "2026-12-02T03:00:00.000Z"
 } }
 ```
-`level`, `xpIntoLevel`, `xpForNextLevel` are derived server-side from `totalXp`. `passwordHash` and token hashes are never returned.
+`passwordHash` and token hashes are never returned.
 
-## Example (mobile transport)
-```bash
-curl -X POST http://localhost:4000/api/v1/auth/register -H "Content-Type: application/json" \
-  -d '{"email":"aria@example.com","password":"<a-strong-password-1>","displayName":"Aria","characterName":"Aria the Bold"}'
+### `PATCH /users/me`  (Bearer required)
+Partial update (at least one field; unknown keys such as `email`, `userId`, `totalXp` return `400 VALIDATION_ERROR`):
+- `displayName`: 2-40 chars, trimmed.
+- `timezone`: valid IANA timezone name (e.g. `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `UTC`; numeric offsets like `+07:00` are rejected).
+- `dailyStreakTarget`: integer `1..20`. Only affects future streak days; historical `streak_days` rows are untouched.
+- `theme`: `"dark-fantasy" | "light-fantasy" | "system"`.
+- 200 `<User>`. 400 `VALIDATION_ERROR`. 401.
 
-curl -X POST http://localhost:4000/api/v1/auth/login -H "Content-Type: application/json" -H "X-Client-Platform: mobile" \
-  -d '{"email":"aria@example.com","password":"<a-strong-password-1>"}'
-# -> { "success": true, "data": { "accessToken": "<jwt>", "refreshToken": "<opaque>", ... } }
+---
 
-curl http://localhost:4000/api/v1/users/me -H "Authorization: Bearer <jwt>"
-```
+### `GET /characters/me`  (Bearer required)
+200 `<Character>`. Level, `currentLevelXp`, `nextLevelXp` (`100 * level`), and `progressToNextLevel` are derived server-side from `totalXp`.
+
+### `PATCH /characters/me`  (Bearer required)
+Partial update (at least one field; `totalXp` and `level` are rejected with `400 VALIDATION_ERROR`):
+- `characterName`: 2-40 chars, trimmed.
+- `avatarId`: valid active `AVATAR` cosmetic `code` (or `null` to clear).
+- 200 `<Character>`. 400 `BAD_REQUEST` / `VALIDATION_ERROR`. 403 `AVATAR_LOCKED` (if character level < item `requiredLevel`). 401.
+
+---
+
+### `GET /quest-templates`  (Bearer required)
+Lists active built-in quest templates.
+Query params:
+- `category`: `LEARNING | HEALTH_FITNESS | CREATIVITY | READING | PRODUCTIVITY | PERSONAL_DEVELOPMENT`
+- `questType`: `DAILY | WEEKLY | MAIN`
+- `q`: case-insensitive title search (1-80 chars)
+- `page` (default `1`), `pageSize` (default `20`, max `50`)
+- 200 `{ items: QuestTemplate[], page, pageSize, total, totalPages }`.
+
+---
+
+### `GET /quests`  (Bearer required)
+Lists quests owned by the authenticated user.
+Query params:
+- `status`: `"active"` (default) | `"inactive"` | `"archived"` | `"all"`
+- `questType`, `category`, `q`, `page`, `pageSize` (max `50`)
+- 200 `{ items: Quest[], page, pageSize, total, totalPages }`.
+
+### `POST /quests`  (Bearer required)
+Creates a quest for the authenticated user (max `200` non-archived quests per user). Never awards XP.
+Two modes:
+1. **Built-in from template**: `{ "templateId": "uuid", "schedule"?: ... }` — copies `title`, `description`, `category`, `xpReward`, `questType` from the active template. Returns `404` if template missing/inactive, `409 TEMPLATE_ALREADY_ADOPTED` if user already has an active quest for that template.
+2. **Custom quest**: `{ "title", "description"?, "category", "xpReward", "questType", "schedule"? }`
+   - `title`: 1-80 chars. `description`: 0-500 chars. `xpReward`: integer `1..500`.
+   - `schedule` (optional, validated per `questType`):
+     - `DAILY`: `{ daysOfWeek?: number[] }` (1=Mon..7=Sun)
+     - `WEEKLY`: `{ weekStartsOn?: number }` (1..7)
+     - `MAIN`: `{ dueDate?: "YYYY-MM-DD" }`
+- 201 `<Quest>`. 400 `VALIDATION_ERROR`. 409 `QUEST_LIMIT_REACHED` / `TEMPLATE_ALREADY_ADOPTED`.
+
+### `GET /quests/:id`  (Bearer required)
+200 `<Quest>`. Returns `404 NOT_FOUND` if the quest does not exist or belongs to another user.
+
+### `PATCH /quests/:id`  (Bearer required)
+Updates `{ title?, description?, category?, xpReward?, questType?, schedule?, isActive? }` on caller's non-archived quest.
+- 404 if not found or owned by another user.
+- 409 `QUEST_ARCHIVED` if already archived.
+- 409 `QUEST_HAS_HISTORY` if `completionCount > 0` and caller tries to change `category` or `questType`.
+
+### `DELETE /quests/:id`  (Bearer required)
+Soft-archives the quest (`archivedAt = now`, `isActive = false`), preserving all completion history and XP transactions. Idempotent.
+- 200 `<Quest>`. 404 if not found or owned by another user.
 
 ## Other error codes
-`INVALID_JSON` 400, `PAYLOAD_TOO_LARGE` 413 (body limit 100 kB), `NOT_FOUND` 404, `INTERNAL_ERROR` 500 (generic message; details only in server logs, never tokens).
+`INVALID_JSON` 400, `PAYLOAD_TOO_LARGE` 413 (body limit 100 kB), `NOT_FOUND` 404, `INTERNAL_ERROR` 500.
 
 ## Not implemented yet
-Email verification and password reset (no email provider is configured; see ARCHITECTURE.md). `emailVerifiedAt` stays `null`.
+Quest completion, XP awarding, streaks, achievements, cosmetics unlocks, statistics, email verification, and password reset.

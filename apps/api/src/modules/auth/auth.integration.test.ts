@@ -53,7 +53,10 @@ describe("POST /auth/register", () => {
     expect(res.body.data.user).toMatchObject({
       email,
       emailVerifiedAt: null,
-      profile: { displayName: "Aria", timezone: "UTC", dailyStreakTarget: 3, theme: "DARK_FANTASY" },
+      displayName: "Aria",
+      timezone: "UTC",
+      dailyStreakTarget: 3,
+      theme: "dark-fantasy",
       character: { characterName: "Aria the Bold", totalXp: 0, level: 1 },
     });
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|argon2/i);
@@ -80,7 +83,7 @@ describe("POST /auth/register", () => {
 
   it("accepts a valid IANA timezone and rejects an unknown one", async () => {
     const ok = await register(undefined, { timezone: "Asia/Jakarta" });
-    expect(ok.res.body.data.user.profile.timezone).toBe("Asia/Jakarta");
+    expect(ok.res.body.data.user.timezone).toBe("Asia/Jakarta");
     const bad = await register(undefined, { timezone: "Mars/Olympus" });
     expect(bad.res.status).toBe(400);
   });
@@ -322,9 +325,11 @@ describe("GET /users/me and authorization", () => {
     const ra = await me(tokenA);
     const rb = await me(tokenB);
     expect(ra.body.data.email).toBe(a.email);
-    expect(ra.body.data.profile.displayName).toBe("Alice");
+    expect(ra.body.data.displayName).toBe("Alice");
     expect(rb.body.data.email).toBe(b.email);
-    expect(Object.keys(ra.body.data).sort()).toEqual(["character", "createdAt", "email", "emailVerifiedAt", "id", "profile"]);
+    expect(Object.keys(ra.body.data).sort()).toEqual([
+      "character", "createdAt", "dailyStreakTarget", "displayName", "email", "emailVerifiedAt", "id", "theme", "timezone",
+    ]);
     expect(JSON.stringify(ra.body)).not.toMatch(/passwordHash|tokenHash|argon2/);
   });
 
