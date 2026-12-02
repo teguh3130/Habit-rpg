@@ -121,8 +121,25 @@ Updates `{ title?, description?, category?, xpReward?, questType?, schedule?, is
 Soft-archives the quest (`archivedAt = now`, `isActive = false`), preserving all completion history and XP transactions. Idempotent.
 - 200 `<Quest>`. 404 if not found or owned by another user.
 
+### `POST /quests/:id/complete`  (Bearer required)
+Completes the caller's quest for the current period and atomically records `QuestCompletion`, `XpTransaction`, and `Character.totalXp` increment.
+- **Request body:** empty (`{}` or omitted). Unknown fields (`userId`, `xpAwarded`, `totalXp`, `completedAt`, `periodKey`, `localDate`, etc.) are rejected with `400 VALIDATION_ERROR`.
+- **Timezone & Period Key:** computed server-side from `Profile.timezone` (IANA) and current server time:
+  - `DAILY`: local date `YYYY-MM-DD`. If `schedule.daysOfWeek` is set and today's ISO weekday is not included, returns `409 QUEST_NOT_SCHEDULED_TODAY`.
+  - `WEEKLY`: local `YYYY-MM-DD` of the week start (`schedule.weekStartsOn`, default `1` = Monday).
+  - `MAIN`: fixed `"MAIN"` (completable once; `schedule.dueDate` is informational only and does not block late completion).
+- **200 OK:**
+  ```json
+  { "success": true, "data": {
+    "quest": { "...": "QuestDto (completionCount incremented)" },
+    "completion": { "id": "uuid", "questId": "uuid", "periodKey": "2026-12-02", "localDate": "2026-12-02", "completedAt": "2026-12-02T04:30:00.000Z", "xpAwarded": 30 },
+    "xp": { "awarded": 30, "totalXp": 130, "level": 2, "previousLevel": 1, "leveledUp": true, "currentLevelXp": 30, "nextLevelXp": 200, "progressToNextLevel": 0.15 }
+  } }
+  ```
+- **Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND` (missing or owned by another user), `404 CHARACTER_NOT_FOUND`, `409 QUEST_ARCHIVED`, `409 QUEST_INACTIVE`, `409 QUEST_NOT_SCHEDULED_TODAY`, `409 QUEST_ALREADY_COMPLETED` (enforced by DB unique constraint `(quest_id, period_key)`).
+
 ## Other error codes
 `INVALID_JSON` 400, `PAYLOAD_TOO_LARGE` 413 (body limit 100 kB), `NOT_FOUND` 404, `INTERNAL_ERROR` 500.
 
 ## Not implemented yet
-Quest completion, XP awarding, streaks, achievements, cosmetics unlocks, statistics, email verification, and password reset.
+Streaks, achievements, cosmetics unlocks, statistics, email verification, and password reset.

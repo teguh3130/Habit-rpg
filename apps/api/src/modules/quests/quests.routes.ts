@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { Prisma } from "@prisma/client";
 import {
+  completeQuestBodySchema,
   createCustomQuestSchema,
   createFromTemplateSchema,
   idParamSchema,
@@ -21,6 +22,7 @@ import { handler, ok } from "../../lib/http.js";
 import { assertOwner, authUserId, requireAuth } from "../../middleware/authenticate.js";
 import { validateBody, validateParams, validateQuery } from "../../middleware/validate.js";
 import { questWithCountInclude, toQuestDto } from "./quest.dto.js";
+import { completeQuest } from "./questCompletion.service.js";
 
 export const questsRouter = Router();
 questsRouter.use(requireAuth);
@@ -194,3 +196,13 @@ questsRouter.delete("/:id", validateParams(idParamSchema), handler(async (req, r
   });
   return ok(res, toQuestDto(archived));
 }));
+
+questsRouter.post(
+  "/:id/complete",
+  validateParams(idParamSchema),
+  validateBody(completeQuestBodySchema),
+  handler(async (req, res) => {
+    const result = await completeQuest(authUserId(req), req.params.id!);
+    return ok(res, result);
+  }),
+);

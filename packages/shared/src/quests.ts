@@ -130,6 +130,8 @@ export type ListTemplatesQuery = z.infer<typeof listTemplatesQuerySchema>;
 
 export const idParamSchema = z.object({ id: z.string().uuid() });
 
+export const completeQuestBodySchema = z.object({}).strict().default({});
+
 // ───── response shapes ─────
 export interface Paginated<T> { items: T[]; page: number; pageSize: number; total: number; totalPages: number }
 
@@ -160,4 +162,30 @@ export interface QuestDto {
   completionCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface QuestCompletionDto {
+  id: string;
+  questId: string;
+  periodKey: string;
+  localDate: string;
+  completedAt: string;
+  xpAwarded: number;
+}
+
+export interface XpAwardResultDto {
+  awarded: number;
+  totalXp: number;
+  level: number;
+  previousLevel: number;
+  leveledUp: boolean;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  progressToNextLevel: number;
+}
+
+export interface CompleteQuestResultDto {
+  quest: QuestDto;
+  completion: QuestCompletionDto;
+  xp: XpAwardResultDto;
 }
