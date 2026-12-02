@@ -14,6 +14,7 @@ import { questsRouter } from "./modules/quests/quests.routes.js";
 import { streaksRouter } from "./modules/streaks/streaks.routes.js";
 import { achievementsRouter } from "./modules/achievements/achievements.routes.js";
 import { cosmeticsRouter } from "./modules/cosmetics/cosmetics.routes.js";
+import { statisticsRouter } from "./modules/statistics/statistics.routes.js";
 
 export interface AppOptions { rateLimits?: RateLimitConfig }
 
@@ -44,6 +45,7 @@ export function createApp(options: AppOptions = {}) {
   api.use("/streaks", streaksRouter);
   api.use("/achievements", achievementsRouter);
   api.use("/cosmetics", cosmeticsRouter);
+  api.use("/statistics", statisticsRouter);
   app.use("/api/v1", api);
 
   app.use(notFoundHandler);

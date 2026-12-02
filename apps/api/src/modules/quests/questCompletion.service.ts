@@ -78,6 +78,7 @@ export async function completeQuest(
       sourceId: completion.id,
       amount: quest.xpReward,
       description: `Completed quest: ${quest.title}`,
+      createdAt: now,
     });
 
     const streak =

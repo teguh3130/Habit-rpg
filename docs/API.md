@@ -188,5 +188,22 @@ Equips or unequips (`code: null`) a cosmetic on a character slot. Visual only.
 - **200 OK:** `{ equipped: { avatarId, frameId, titleId, badgeId, decorationId } }`.
 - **Errors:** `400 VALIDATION_ERROR` / `BAD_REQUEST` (unknown/inactive cosmetic or slot/itemType mismatch), `403 COSMETIC_LOCKED` (not unlocked or level too low).
 
+---
+
+### `GET /statistics/overview`  (Bearer required)
+Returns character level/XP progress, streak summary, XP (`today`, `thisWeek`, `thisMonth`, `total` in caller's `Profile.timezone`), quest counts (including archived in historical totals, plus `todayDailyProgress`), and achievement summary (`total`, `unlocked`, `locked`, `recentUnlocked`).
+
+### `GET /statistics/quests`  (Bearer required)
+Returns `{ activeCount, archivedCount, totalCompleted, byType, byCategory, todayDailyProgress }`.
+- Optional query params: `from`, `to` (`YYYY-MM-DD`, max 366 days, `to <= today`). When omitted, completion totals cover full history.
+
+### `GET /statistics/experience`  (Bearer required)
+Returns `{ from, to, granularity, totalXpInRange, series: [{ periodStart, xp }] }` derived from `XpTransaction` in caller's `Profile.timezone`.
+- Query params: `from?`, `to?` (default last 30 days ending today, max 366 days, `to <= today`), `granularity?` (`"daily"` default | `"weekly"`, Monday-start).
+
+### `GET /statistics/activity`  (Bearer required)
+Returns `{ from, to, qualifiedDays, totalDays, qualificationRate, days: [{ localDate, questsCompleted, xpEarned, dailyQuestsCompleted, dailyTarget, isQualified }] }`.
+- Query params: `from?`, `to?` (default last 30 days ending today, max 366 days, `to <= today`).
+
 ## Not implemented yet
-Statistics, email verification, and password reset.
+Email verification, password reset, and notifications list/read endpoints.

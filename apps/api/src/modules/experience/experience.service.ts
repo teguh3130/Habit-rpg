@@ -8,6 +8,7 @@ export interface AwardXpInput {
   sourceId: string;
   amount: number;
   description: string;
+  createdAt?: Date;
 }
 
 /**
@@ -23,6 +24,7 @@ export async function awardXpTx(tx: Prisma.TransactionClient, input: AwardXpInpu
       sourceId: input.sourceId,
       amount: input.amount,
       description: input.description,
+      ...(input.createdAt ? { createdAt: input.createdAt } : {}),
     },
   });
 
