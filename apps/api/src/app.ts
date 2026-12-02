@@ -2,25 +2,39 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import type { ApiResponse, Health } from "@habit-rpg/shared";
-import { env } from "./env.js";
+import { CLIENT_PLATFORM_HEADER, type ApiResponse, type Health } from "@habit-rpg/shared";
+import { env } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { createRateLimiters, defaultRateLimits, type RateLimitConfig } from "./middleware/rateLimit.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { usersRouter } from "./modules/users/users.routes.js";
 
-export function createApp() {
+export interface AppOptions { rateLimits?: RateLimitConfig }
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
-  app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+  app.use(cors({
+    origin: env.WEB_ORIGIN, // single explicit origin, never "*" (credentials are enabled)
+    credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", CLIENT_PLATFORM_HEADER],
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
-  app.get("/api/v1/health", (_req, res) => {
+  const api = express.Router();
+  api.get("/health", (_req, res) => {
     const body: ApiResponse<Health> = { success: true, data: { status: "ok", service: "habit-rpg-api", time: new Date().toISOString() } };
     res.json(body);
   });
+  api.use("/auth", createAuthRouter(createRateLimiters(options.rateLimits ?? defaultRateLimits)));
+  api.use("/users", usersRouter);
+  app.use("/api/v1", api);
 
-  app.use((_req, res) => {
-    const body: ApiResponse<never> = { success: false, error: { code: "NOT_FOUND", message: "Route not found" } };
-    res.status(404).json(body);
-  });
+  app.use(notFoundHandler);
+  app.use(errorHandler);
   return app;
 }

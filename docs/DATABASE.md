@@ -65,3 +65,6 @@ Configuration lives in `prisma.config.ts` (loads root `.env`). Never run `prisma
 
 ## Product design notes (for later phases)
 Original fantasy-adventurer-journal / guild / quest-board identity; avoid generic SaaS dashboards, heavy gradients, glassmorphism, glow and card overuse; every decoration must serve a purpose. Themes: Dark Fantasy, Light Fantasy, System (stored in `profiles.theme`, shared by web and Android).
+
+## Phase 3 change: refresh token families
+Migration `..._refresh_token_family` (additive, no data touched) adds `refresh_tokens.family_id` (uuid, indexed, default `gen_random_uuid()`) and `rotated_at` (timestamptz) to support rotation and reuse detection. Migration history is otherwise unchanged (the empty `..._init_habit_rpg_schema` migration only contains a comment; the CHECK constraints live in `..._add_check_constraints`, and are intentionally not representable in `schema.prisma`).
