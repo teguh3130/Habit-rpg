@@ -1,17 +1,123 @@
 @import "tailwindcss";
+@import "@fontsource/cinzel/400.css";
 @import "@fontsource/cinzel/600.css";
+@import "@fontsource/cinzel/700.css";
 @import "@fontsource-variable/inter";
 
 @theme {
-  --color-ink: #111318;
-  --color-ink-2: #191d26;
-  --color-surface: #222735;
-  --color-gold: #d6ae62;
-  --color-emerald: #4daa83;
-  --color-arcane: #9176c8;
-  --color-parchment: #f2eee5;
-  --color-mist: #a7a9b2;
-  --font-display: "Cinzel", serif;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
 }
-body { background: var(--color-ink); color: var(--color-parchment); font-family: var(--font-sans); }
+
+/* ───────────── Semantic Design Tokens ───────────── */
+
+:root,
+[data-theme="dark-fantasy"] {
+  --bg-canvas: #111318;
+  --bg-elevated: #181c24;
+  --bg-surface: #202531;
+  --bg-inset: #14171f;
+
+  --border-subtle: #2d3446;
+  --border-ornate: #634f2c;
+
+  --text-primary: #f2eee5;
+  --text-secondary: #b4b7c2;
+  --text-muted: #7c8191;
+
+  --accent-gold: #d6ae62;
+  --accent-gold-soft: rgba(214, 174, 98, 0.14);
+  --accent-gold-ink: #17130b;
+
+  --accent-emerald: #4daa83;
+  --accent-emerald-soft: rgba(77, 170, 131, 0.14);
+
+  --accent-arcane: #9176c8;
+  --accent-arcane-soft: rgba(145, 118, 200, 0.15);
+
+  --accent-crimson: #d06262;
+  --accent-crimson-soft: rgba(208, 98, 98, 0.14);
+
+  --shadow-folio: 0 12px 30px -16px rgba(0, 0, 0, 0.72);
+  --focus-ring: #d6ae62;
+}
+
+[data-theme="light-fantasy"] {
+  --bg-canvas: #efe8d8;
+  --bg-elevated: #f7f2e6;
+  --bg-surface: #fbf8f0;
+  --bg-inset: #e4dbc7;
+
+  --border-subtle: #d4c7ac;
+  --border-ornate: #a48140;
+
+  --text-primary: #1f1b16;
+  --text-secondary: #534a3e;
+  --text-muted: #7b7060;
+
+  --accent-gold: #966a1d;
+  --accent-gold-soft: rgba(150, 106, 29, 0.12);
+  --accent-gold-ink: #fbf8f0;
+
+  --accent-emerald: #237856;
+  --accent-emerald-soft: rgba(35, 120, 86, 0.12);
+
+  --accent-arcane: #664ca6;
+  --accent-arcane-soft: rgba(102, 76, 166, 0.12);
+
+  --accent-crimson: #a83838;
+  --accent-crimson-soft: rgba(168, 56, 56, 0.12);
+
+  --shadow-folio: 0 10px 26px -16px rgba(45, 34, 18, 0.22);
+  --focus-ring: #966a1d;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle paper/slate texture without loud gradients */
+.journal-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    circle at 50% 0%,
+    var(--accent-gold-soft) 0%,
+    transparent 55%
+  );
+  background-attachment: fixed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

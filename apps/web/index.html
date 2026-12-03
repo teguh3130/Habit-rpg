@@ -1,10 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark-fantasy">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111318" />
-    <title>Habit RPG — Your Life. Your Adventure.</title>
+    <title>Habit RPG â€” Your Life. Your Adventure.</title>
+    <script>
+      (function () {
+        try {
+          var key = "habit_rpg_theme";
+          var stored = localStorage.getItem(key);
+          var pref = stored === "dark-fantasy" || stored === "light-fantasy" || stored === "system" ? stored : "dark-fantasy";
+          var resolved = pref === "system"
+            ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light-fantasy" : "dark-fantasy")
+            : pref;
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved === "light-fantasy" ? "light" : "dark";
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", resolved === "light-fantasy" ? "#EFE8D8" : "#111318");
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

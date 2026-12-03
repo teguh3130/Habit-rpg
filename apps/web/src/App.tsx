@@ -1,27 +1,60 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import type { ApiResponse, Health } from "@habit-rpg/shared";
+import { AuthProvider } from "./auth/AuthContext";
+import { api } from "./lib/api";
+import { ThemeProvider } from "./theme/ThemeProvider";
+import { GuestOnlyRoute, ProtectedRoute } from "./components/auth/RouteGuards";
+import { AppShell } from "./components/layout/AppShell";
+import { FoundationPreviewPage } from "./pages/FoundationPreviewPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { QuestJournalPage } from "./pages/QuestJournalPage";
+import { CharacterPage } from "./pages/CharacterPage";
+import { AchievementHallPage } from "./pages/AchievementHallPage";
+import { StatisticsPage } from "./pages/StatisticsPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
 
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:4000/api/v1";
-
-function Foundation() {
-  const { data, isError } = useQuery({
+function AppRoutes() {
+  const { data, isLoading } = useQuery({
     queryKey: ["health"],
-    queryFn: async () => (await fetch(`${API}/health`)).json() as Promise<ApiResponse<Health>>,
+    queryFn: api.getHealth,
     retry: false,
   });
-  const online = data?.success === true;
+
+  const apiOnline = data?.status === "ok";
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="font-display text-4xl text-gold">Habit RPG</h1>
-      <p className="text-mist">Your Life. Your Adventure.</p>
-      <p role="status" className={online ? "text-emerald" : "text-mist"}>
-        {online ? "The guild hall is open (API online)" : isError ? "The guild hall is closed (API offline)" : "Knocking on the gates…"}
-      </p>
-    </main>
+    <AppShell apiOnline={apiOnline} apiChecking={isLoading}>
+      <Routes>
+        <Route path="/" element={<FoundationPreviewPage />} />
+
+        <Route element={<GuestOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/app" element={<DashboardPage />} />
+          <Route path="/quests" element={<QuestJournalPage />} />
+          <Route path="/character" element={<CharacterPage />} />
+          <Route path="/achievements" element={<AchievementHallPage />} />
+          <Route path="/statistics" element={<StatisticsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
   );
 }
 
 export default function App() {
-  return <Routes><Route path="*" element={<Foundation />} /></Routes>;
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ThemeProvider>
+  );
 }
